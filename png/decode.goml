@@ -1,7 +1,7 @@
 package png;
 
 use ecosystem::image::{Image, Rect, Error, MAX_DIMENSION};
-use ecosystem::color::{Nrgba8, Rgba8};
+use ecosystem::color::{Nrgba8};
 use ecosystem::compress::zlib;
 use std::bytes;
 use std::hash::crc32;
@@ -310,7 +310,7 @@ fn to_byte(value: u16, depth: isize) -> byte {
     }
 }
 
-fn decoded_pixel(row: Vec[byte], column: isize, parsed: Parsed) -> Result[Rgba8, Error] {
+fn decoded_pixel(row: Vec[byte], column: isize, parsed: Parsed) -> Result[Nrgba8, Error] {
     let depth = parsed.header.depth;
     let color_type = parsed.header.color_type;
     let base = column * channels(color_type);
@@ -360,10 +360,28 @@ fn decoded_pixel(row: Vec[byte], column: isize, parsed: Parsed) -> Result[Rgba8,
             }
         }
     }
-    Result::Ok(Nrgba8::new(red, green, blue, alpha).to_rgba8())
+    Result::Ok(Nrgba8::new(red, green, blue, alpha))
 }
 
 pub fn decode_with_limits(data: bytes::Bytes, limits: Limits) -> Result[Image, Error] {
+    let zero = Nrgba8::new(0, 0, 0, 0).to_rgba8();
+    let (bounds, pixels) = decode_pixels(data, limits, zero, |c| c.to_rgba8())?;
+    Image::from_pixels(bounds, pixels)
+}
+
+// Keep the original color channels even for transparent pixels, for callers
+// that filter or otherwise process unassociated color before compositing.
+pub fn decode_straight(data: bytes::Bytes, limits: Limits) -> Result[StraightPixels, Error] {
+    let (bounds, pixels) = decode_pixels(data, limits, Nrgba8::new(0, 0, 0, 0), |c| c)?;
+    Result::Ok(StraightPixels { bounds, pixels })
+}
+
+fn decode_pixels[T](
+    data: bytes::Bytes,
+    limits: Limits,
+    zero: T,
+    convert: (Nrgba8) -> T,
+) -> Result[(Rect, Vec[T]), Error] {
     let parsed = parse_chunks(data, limits)?;
     let expected = expected_size(parsed.header);
     if expected > limits.max_inflated_bytes {
@@ -377,7 +395,11 @@ pub fn decode_with_limits(data: bytes::Bytes, limits: Limits) -> Result[Image, E
         return Result::Err(failure("PNG inflated data length mismatch"))
     }
     let bounds = Rect::new(0, 0, parsed.header.width, parsed.header.height)?;
-    let image = Image::new(bounds)?;
+    let count = bounds.width() * bounds.height();
+    let pixels: Vec[T] = Vec::with_capacity(count);
+    for _ in 0..count {
+        pixels.push(zero);
+    }
     let mut offset = 0;
     let passes = if parsed.header.interlace == 0 {
         1
@@ -405,15 +427,13 @@ pub fn decode_with_limits(data: bytes::Bytes, limits: Limits) -> Result[Image, E
         for row in 0..height {
             let current = unfilter(inflated, offset, length, previous, bpp)?;
             for column in 0..width {
-                image.set(
-                    start_x + column * step_x,
-                    start_y + row * step_y,
-                    decoded_pixel(current, column, parsed)?,
-                )?;
+                let x = start_x + column * step_x;
+                let y = start_y + row * step_y;
+                pixels[y * bounds.width() + x] = convert(decoded_pixel(current, column, parsed)?);
             }
             previous = current;
             offset += 1 + length;
         }
     }
-    Result::Ok(image)
+    Result::Ok((bounds, pixels))
 }

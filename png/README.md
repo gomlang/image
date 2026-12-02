@@ -34,6 +34,11 @@ PNG stores **straight** alpha. The decoder rescales each sample to eight bits
 and then premultiplies through `Nrgba8.to_rgba8()`. Thus 16-bit precision and
 hidden RGB at zero alpha are lost in the resulting `Image`. For `tRNS`, the
 unscaled source sample is compared with its transparency key before rescaling.
+
+`decode_straight(data, limits)` returns `StraightPixels` with bounds and
+row-major `Nrgba8` samples, including the RGB values of transparent pixels.
+Use `encode_straight(pixels, limits, options)` to encode those samples directly.
+
 Metadata chunks such as `gAMA`, `iCCP`, `sRGB`, text and animation extensions
 are ignored; color values are treated as encoded sRGB bytes without color
 management. The encoder writes one noninterlaced 8-bit RGBA `IDAT` stream. For

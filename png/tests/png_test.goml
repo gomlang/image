@@ -3,7 +3,7 @@ package tests;
 use ecosystem::image::{Image, Rect, Codec};
 use ecosystem::image::png;
 use ecosystem::image::png::{Limits, PngCodec};
-use ecosystem::color::{Rgba8};
+use ecosystem::color::{Nrgba8, Rgba8};
 use std::bytes;
 use std::fs;
 use std::testing;
@@ -155,4 +155,17 @@ fn validates_split_idat_unknown_chunks_and_pixel_indexes() -> () {
     limits = Limits::standard();
     limits.max_work = 0;
     testing::assert_err(png::decode_with_limits(original, limits));
+}
+
+#[test]
+fn straight_png_retains_transparent_rgb_and_low_alpha_colors() {
+    let bounds=testing::expect_ok(Rect::new(0,0,2,1),"bounds");
+    let pixels=Vec::from_array([Nrgba8::new(38,99,21,0),Nrgba8::new(251,88,7,1)]);
+    let limits=Limits::standard();
+    let data=testing::expect_ok(png::encode_straight(png::StraightPixels{bounds,pixels},limits,png::EncodeOptions::standard()),"encode");
+    let decoded=testing::expect_ok(png::decode_straight(data,limits),"decode");
+    testing::assert_eq(decoded.pixels.len(),2);
+    for i in 0..2 {testing::assert_eq(decoded.pixels[i],pixels[i]);}
+    let associated=testing::expect_ok(png::decode(data),"associated decode");
+    testing::assert_eq(associated.pixels()[0],pixels[0].to_rgba8());
 }

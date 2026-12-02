@@ -1,9 +1,15 @@
 package png;
 
-use ecosystem::image::{Image, Error, Codec, MAX_PIXELS};
+use ecosystem::image::{Image, Error, Codec, Rect, MAX_PIXELS};
 use ecosystem::compress;
+use ecosystem::color::{Nrgba8};
 use std::bytes;
 use std::hash::crc32;
+
+pub struct StraightPixels {
+    pub bounds: Rect,
+    pub pixels: Vec[Nrgba8],
+}
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Limits {

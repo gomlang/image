@@ -1,6 +1,7 @@
 package png;
 
-use ecosystem::image::{Image, Error};
+use ecosystem::image::{Image, Rect, Error};
+use ecosystem::color::{Nrgba8};
 use ecosystem::compress::zlib;
 use std::bytes;
 use std::hash::crc32;
@@ -95,16 +96,40 @@ pub fn encode_with_options(image: Image, limits: Limits, options: EncodeOptions)
     bytes::Bytes,
     Error,
 ] {
+    let pixel = |x: isize, y: isize| {
+        image.at(x, y).ok_or(failure("PNG image bounds changed")).map(|c| c.to_nrgba8())
+    };
+    encode_pixels(image.bounds(), image.len(), pixel, limits, options)
+}
+
+pub fn encode_straight(
+    image: StraightPixels,
+    limits: Limits,
+    options: EncodeOptions,
+) -> Result[bytes::Bytes, Error] {
+    let pixel = |x: isize, y: isize| Result::Ok(image.pixels[y * image.bounds.width() + x]);
+    encode_pixels(image.bounds, image.pixels.len(), pixel, limits, options)
+}
+
+fn encode_pixels(
+    bounds: Rect,
+    count: isize,
+    pixel: (isize, isize) -> Result[Nrgba8, Error],
+    limits: Limits,
+    options: EncodeOptions,
+) -> Result[bytes::Bytes, Error] {
     limits.validate()?;
     let level = options.level;
     if level < 0 || level > 9 {
         return Result::Err(failure("PNG compression level must be 0 through 9"))
     }
-    let bounds = image.bounds();
     if bounds.min_x() != 0 || bounds.min_y() != 0 || bounds.is_empty() {
         return Result::Err(failure("PNG requires a nonempty image at origin (0,0)"))
     }
-    if image.len() > limits.max_pixels {
+    if count != bounds.width() * bounds.height() {
+        return Result::Err(failure("PNG pixel dimensions and data do not match"))
+    }
+    if count > limits.max_pixels {
         return Result::Err(failure("PNG pixel limit exceeded"))
     }
     let color_type = options.encoding.code();
@@ -121,8 +146,7 @@ pub fn encode_with_options(image: Image, limits: Limits, options: EncodeOptions)
     for y in 0..bounds.height() {
         let row = bytes::Bytes::with_capacity(bounds.width() * channel_count);
         for x in 0..bounds.width() {
-            let pixel = image.at(x, y).ok_or(failure("PNG image bounds changed"))?;
-            let straight = pixel.to_nrgba8();
+            let straight = pixel(x, y)?;
             if (color_type == 0 || color_type == 2) && straight.alpha() != 255 {
                 return Result::Err(failure("PNG selected encoding requires opaque pixels"))
             }
