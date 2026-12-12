@@ -678,7 +678,7 @@ fn ycbcr(y: isize, cb: isize, cr: isize) -> (isize, isize, isize) {
     )
 }
 
-fn reconstruct(reader: Reader, frame: Frame) -> Result[Image, Error] {
+fn reconstruct_planes(reader: Reader, frame: Frame, interpolated: bool) -> Result[Vec[bytes::Bytes], Error] {
     let order = zigzag();
     let planes: Vec[bytes::Bytes] = Vec::new();
     let block: Vec[i32] = Vec::new();
@@ -705,7 +705,7 @@ fn reconstruct(reader: Reader, frame: Frame) -> Result[Image, Error] {
                     block[order[index]] = (component.coefficients[offset + order[index]]
                         * quantization[index]).to_i32();
                 }
-                inverse_dct(block);
+                if interpolated { interpolated_idct(block); } else { inverse_dct(block); }
                 for y in 0..8 {
                     for x in 0..8 {
                         plane.set(
@@ -718,6 +718,12 @@ fn reconstruct(reader: Reader, frame: Frame) -> Result[Image, Error] {
         }
         planes.push(plane);
     }
+    Ok(planes)
+}
+
+fn decode_image(data: bytes::Bytes, limits: Limits, interpolated: bool) -> Result[Image, Error] {
+    let (reader, frame) = decode_scans(data, limits)?;
+    let planes = reconstruct_planes(reader, frame, interpolated)?;
     let count = frame.components.len();
     let rgb = count == 3 && !reader.jfif.get()
         && (reader.adobe.get() == 0
@@ -732,6 +738,10 @@ fn reconstruct(reader: Reader, frame: Frame) -> Result[Image, Error] {
         for x in 0..frame.width {
             for index in 0..count {
                 let component = frame.components[index];
+                if interpolated {
+                    channels[index] = interpolated_sample(planes[index], component, frame, x, y);
+                    continue
+                }
                 let cx = x * component.horizontal / frame.horizontal;
                 let cy = y * component.vertical / frame.vertical;
                 channels[index] = planes[index].get(cy * component.columns * 8 + cx).to_isize();
@@ -740,6 +750,8 @@ fn reconstruct(reader: Reader, frame: Frame) -> Result[Image, Error] {
                 (channels[0], channels[0], channels[0])
             } else if rgb || (count == 4 && reader.adobe.get() == 0) {
                 (channels[0], channels[1], channels[2])
+            } else if interpolated {
+                interpolated_ycbcr(channels[0], channels[1], channels[2])
             } else {
                 ycbcr(channels[0], channels[1], channels[2])
             };
@@ -749,9 +761,15 @@ fn reconstruct(reader: Reader, frame: Frame) -> Result[Image, Error] {
                     green = 255 - green;
                     blue = 255 - blue;
                 }
-                red = (red * channels[3] * 257 / 255) >> 8;
-                green = (green * channels[3] * 257 / 255) >> 8;
-                blue = (blue * channels[3] * 257 / 255) >> 8;
+                if interpolated {
+                    red = (red * channels[3] + 127) / 255;
+                    green = (green * channels[3] + 127) / 255;
+                    blue = (blue * channels[3] + 127) / 255;
+                } else {
+                    red = (red * channels[3] * 257 / 255) >> 8;
+                    green = (green * channels[3] * 257 / 255) >> 8;
+                    blue = (blue * channels[3] * 257 / 255) >> 8;
+                }
             }
             pixels.push(
                 Rgba8::new(red.to_u8(), green.to_u8(), blue.to_u8(), 255).map_err(
@@ -763,7 +781,7 @@ fn reconstruct(reader: Reader, frame: Frame) -> Result[Image, Error] {
     Image::from_pixels(Rect::new(0, 0, frame.width, frame.height)?, pixels)
 }
 
-fn decode_image(data: bytes::Bytes, limits: Limits) -> Result[Image, Error] {
+fn decode_scans(data: bytes::Bytes, limits: Limits) -> Result[(Reader, Frame), Error] {
     limits.check_input(data)?;
     let reader = Reader::new(data);
     if reader.marker()? != 216 {
@@ -777,7 +795,7 @@ fn decode_image(data: bytes::Bytes, limits: Limits) -> Result[Image, Error] {
             if scans == 0 {
                 return Result::Err(failure("missing scan"))
             }
-            return reconstruct(reader, frame.ok_or(failure("missing frame"))?)
+            return Ok((reader, frame.ok_or(failure("missing frame"))?))
         }
         if marker == 216 || (marker >= 208 && marker <= 215) || marker == 1 {
             return Result::Err(failure("unexpected standalone marker"))

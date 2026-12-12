@@ -35,3 +35,9 @@ including 4:2:0 sampling, clipped edge MCUs, quantization, and entropy coding.
 
 The original generated fixtures and generator use this repository's MIT license.
 No external codec, Python installation, or Go source is required to run the tests.
+
+The `interpolated_*` tests use the same fixtures with independent reference
+checksums. To reproduce the reference values, decode each file with
+zune-jpeg 0.5.15's default RGB output, append an opaque alpha byte to each
+pixel, and take the IEEE CRC-32 of the resulting row-major RGBA stream. The committed checksums let these tests run
+without a Rust toolchain.

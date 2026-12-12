@@ -1,0 +1,57 @@
+package webp;
+
+use std::bytes;
+
+/// Match image-webp 0.2.4 (src/yuv.rs, see LICENSE-image-webp-MIT) and
+/// libwebp's fixed-point conversion. Truncate each product independently.
+fn vp8_interpolated_rgb(y: isize, u: isize, v: isize) -> u32 {
+    let luma = (19077 * y) >> 8;
+    let r = vp8_clip8((luma + ((26149 * v) >> 8) - 14234) >> 6);
+    let g = vp8_clip8((luma - ((6419 * u) >> 8) - ((13320 * v) >> 8) + 8708) >> 6);
+    let b = vp8_clip8((luma + ((33050 * u) >> 8) - 17685) >> 6);
+    4278190080 | (r.to_u32() << 16) | (g.to_u32() << 8) | b.to_u32()
+}
+
+/// Chroma samples sit at the centers of 2x2 groups. Each pixel is a quarter
+/// of a sample away along both axes. Clamp at the visible edge, excluding
+/// the macroblock padding even when the last group contains a single pixel.
+fn vp8_neighbor_step(pixel: isize, extent: isize) -> isize {
+    if pixel & 1 == 0 {
+        if pixel == 0 {
+            0
+        } else {
+            -1
+        }
+    } else {
+        if pixel + 1 == extent {
+            0
+        } else {
+            1
+        }
+    }
+}
+
+fn vp8_chroma(plane: bytes::Bytes, center: isize, dx: isize, dy: isize) -> isize {
+    let primary = 3 * plane.get(center).to_isize() + plane.get(center + dx).to_isize();
+    let other = 3 * plane.get(center + dy).to_isize() + plane.get(center + dy + dx).to_isize();
+    (3 * primary + other + 8) >> 4
+}
+
+fn vp8_interpolate(image: Ref[Vp8YCbCr], width: isize, height: isize) -> Vec[u32] {
+    let result = Vec::with_capacity(width * height);
+    let stride = image.get().c_stride;
+    for row in 0..height {
+        let offset = (row >> 1) * stride;
+        let dy = vp8_neighbor_step(row, height) * stride;
+        let start = row * image.get().y_stride;
+        for col in 0..width {
+            let center = offset + (col >> 1);
+            let dx = vp8_neighbor_step(col, width);
+            let y = image.get().y.get(start + col).to_isize();
+            let u = vp8_chroma(image.get().cb, center, dx, dy);
+            let v = vp8_chroma(image.get().cr, center, dx, dy);
+            result.push(vp8_interpolated_rgb(y, u, v));
+        }
+    }
+    result
+}

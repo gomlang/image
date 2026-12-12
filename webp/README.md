@@ -34,6 +34,11 @@ Metadata, EXIF orientation and ICC color management are not applied or preserved
 The decoder converts VP8's limited-range BT.601 samples explicitly, following
 [RFC 6386](https://www.rfc-editor.org/rfc/rfc6386.html#section-9.2), instead of
 applying Go's JPEG full-range conversion. The 14-bit integer coefficients and
-rounding preserve the original codec's exact output. Chroma sampling uses the decoded
-4:2:0 pixel's nearest chroma sample; edge colors can differ from libwebp's
-interpolated chroma upsampling. Use lossless encoding when exact stored pixels matter.
+rounding preserve the original codec's exact output. By default, each 2×2 group
+uses its nearest chroma sample.
+
+`decode_interpolated(bytes)` uses standard limits and applies bilinear chroma
+upsampling and fixed-point RGB conversion to lossy VP8 frames. This matches
+the default interpolation in [image-webp 0.2.4](https://crates.io/crates/image-webp/0.2.4)
+([MIT license](LICENSE-image-webp-MIT)). Both decode paths use the same alpha
+handling and lossless VP8L decoder.

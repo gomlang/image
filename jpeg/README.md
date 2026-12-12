@@ -15,6 +15,19 @@ the alpha background. `JpegCodec::new(limits, quality, background)` accepts
 quality 1 through 100 and requires an opaque `color::Rgba8` background.
 `limits()` and `quality()` expose the selected settings.
 
+`decode_interpolated_components(bytes)` returns a `ComponentImage` with dimensions,
+channel count, optional Adobe APP14 transform and interleaved samples in JPEG
+frame order. It applies the same inverse transform and upsampling as
+`decode_interpolated`, leaving color conversion to the caller. For example,
+a PDF reader can apply its own CMYK profile and component decode ranges.
+
+`decode_interpolated(bytes)` opts into centered chroma interpolation and the
+fixed-point inverse transform and color conversion used by zune-jpeg 0.5.15.
+It uses the standard decoding limits. For twofold subsampling it blends the
+nearest sample with its neighbor in a 3:1 ratio, rounding vertically before
+horizontally. Larger sampling ratios use nearest samples. The original
+`decode`, `decode_with_limits`, and `JpegCodec` keep their existing pixel values.
+
 JPEG cannot carry alpha. Before encoding, premultiplied pixels are composited
 against the selected background in encoded sRGB byte space, without linear-light
 conversion. Decoded pixels are opaque. Source rectangles may have any supported
@@ -28,6 +41,8 @@ metadata are not preserved. Color management is not performed. The decoder can
 accept trailing data after a completed JPEG; use a container-level framing check
 when a protocol requires an exact datastream boundary.
 
-The integer transforms and Huffman coding follow Go's `image/jpeg` implementation;
-see [third-party notices](../THIRD_PARTY_NOTICES.md) for attribution. No native
-adapter or external codec library is required.
+The default integer transforms and Huffman coding follow Go's `image/jpeg`
+implementation. See [third-party notices](../THIRD_PARTY_NOTICES.md) for
+attribution. The optional reconstruction path adapts zune-jpeg under its
+[MIT license](LICENSE-zune-jpeg.txt). No native adapter or external codec
+library is required.

@@ -42,3 +42,29 @@ fn vp8_handles_mutated_entropy_without_panicking() -> () {
         let _ = decode_vp8(changed, 17, 19);
     }
 }
+
+#[test]
+fn vp8_interpolation_matches_reference_on_odd_dimensions() -> () {
+    let frame = vp8_regression_fixture();
+    let data = bytes::Bytes::from_vec(b"RIFF\x10\x01\x00\x00WEBPVP8 \x04\x01\x00\x00");
+    data.extend_from_slice(frame.as_slice());
+    let image = testing::expect_ok(decode_interpolated(data), "interpolated VP8");
+    // FNV-1 over opaque ARGB words from image-webp 0.2.4.
+    let mut checksum: u32 = 2166136261;
+    for p in image.pixels() {
+        let pixel = (p.alpha().to_u32() << 24) | (p.red().to_u32() << 16)
+            | (p.green().to_u32() << 8)
+            | p.blue().to_u32();
+        checksum = (checksum * 16777619) ^ pixel;
+    }
+    testing::assert_eq(checksum, 1359370337);
+}
+
+#[test]
+fn vp8_interpolation_clamps_only_outside_visible_chroma() -> () {
+    testing::assert_eq(vp8_neighbor_step(0, 1), 0);
+    testing::assert_eq(vp8_neighbor_step(1, 2), 0);
+    testing::assert_eq(vp8_neighbor_step(1, 3), 1);
+    testing::assert_eq(vp8_neighbor_step(2, 3), -1);
+    testing::assert_eq(vp8_neighbor_step(3, 4), 0);
+}

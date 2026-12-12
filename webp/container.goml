@@ -84,7 +84,8 @@ fn webp_alpha(data: bytes::Bytes, width: isize, height: isize) -> Result[Vec[isi
     Result::Ok(alpha)
 }
 
-fn webp_decode(data: bytes::Bytes, limits: Limits) -> Result[Image, Error] {
+fn webp_decode(data: bytes::Bytes, limits: Limits, interpolate: bool) -> Result[Image, Error] {
+    limits.check_input(data)?;
     if data.len() < 12 || !webp_tag(data, 0, "RIFF") || !webp_tag(data, 8, "WEBP")
         || webp_u32(data, 4) + 8 != data.len() {
         return Result::Err(Error::Codec("invalid or animated WebP container"))
@@ -169,6 +170,8 @@ fn webp_decode(data: bytes::Bytes, limits: Limits) -> Result[Image, Error] {
     }
     let pixels = if lossless {
         decode_vp8l(frame, width, height, true)?
+    } else if interpolate {
+        vp8_interpolate(decode_vp8_planes(frame, width, height)?, width, height)
     } else {
         decode_vp8(frame, width, height)?
     };

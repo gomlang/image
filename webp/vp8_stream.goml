@@ -161,7 +161,10 @@ fn vp8_open(data: bytes::Bytes, width: isize, height: isize) -> Result[Ref[Vp8De
     Result::Ok(d)
 }
 
-fn decode_vp8(data: bytes::Bytes, width: isize, height: isize) -> Result[Vec[u32], Error] {
+fn decode_vp8_planes(data: bytes::Bytes, width: isize, height: isize) -> Result[
+    Ref[Vp8YCbCr],
+    Error,
+] {
     let d = vp8_open(data, width, height)?;
     for mby in 0..d.get().mbh {
         d.get().left_mb = vp8_new_mb();
@@ -190,7 +193,11 @@ fn decode_vp8(data: bytes::Bytes, width: isize, height: isize) -> Result[Vec[u32
             vp8_normal_filter(d);
         }
     }
-    let image = d.get().img;
+    Result::Ok(d.get().img)
+}
+
+fn decode_vp8(data: bytes::Bytes, width: isize, height: isize) -> Result[Vec[u32], Error] {
+    let image = decode_vp8_planes(data, width, height)?;
     let result: Vec[u32] = Vec::with_capacity(width * height);
     for row in 0..height {
         for column in 0..width {

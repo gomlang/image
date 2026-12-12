@@ -47,8 +47,12 @@ pub fn decode(data: bytes::Bytes) -> Result[Image, Error] {
 }
 
 pub fn decode_with_limits(data: bytes::Bytes, limits: Limits) -> Result[Image, Error] {
-    limits.check_input(data)?;
-    webp_decode(data, limits)
+    webp_decode(data, limits, false)
+}
+
+/// Decode with standard limits and bilinear chroma upsampling for lossy VP8.
+pub fn decode_interpolated(data: bytes::Bytes) -> Result[Image, Error] {
+    webp_decode(data, Limits::standard(), true)
 }
 
 pub fn encode(image: Image) -> Result[bytes::Bytes, Error] {

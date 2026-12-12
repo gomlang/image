@@ -53,7 +53,45 @@ pub fn decode(data: bytes::Bytes) -> Result[Image, Error] {
 }
 
 pub fn decode_with_limits(data: bytes::Bytes, limits: Limits) -> Result[Image, Error] {
-    decode_image(data, limits)
+    decode_image(data, limits, false)
+}
+
+// Decode with centered twofold chroma interpolation and a fixed-point IDCT.
+pub fn decode_interpolated(data: bytes::Bytes) -> Result[Image, Error] {
+    decode_image(data, Limits::standard(), true)
+}
+
+// Samples are interleaved in frame component order, before any color
+// transform. Applications embedding JPEG in another format can interpret
+// these channels using that format's color space and decode parameters.
+pub struct ComponentImage {
+    pub width: isize,
+    pub height: isize,
+    pub channels: isize,
+    pub adobe_transform: Option[isize],
+    pub samples: bytes::Bytes,
+}
+
+pub fn decode_interpolated_components(data: bytes::Bytes) -> Result[ComponentImage, Error] {
+    let (reader, frame) = decode_scans(data, Limits::standard())?;
+    let planes = reconstruct_planes(reader, frame, true)?;
+    let channels = frame.components.len();
+    let samples = bytes::Bytes::with_capacity(frame.width * frame.height * channels);
+    for y in 0..frame.height {
+        for x in 0..frame.width {
+            for i in 0..channels {
+                samples.push(interpolated_sample(planes[i], frame.components[i], frame, x, y).to_u8());
+            }
+        }
+    }
+    let transform = reader.adobe.get();
+    Ok(ComponentImage {
+        width: frame.width,
+        height: frame.height,
+        channels,
+        adobe_transform: if transform < 0 { None } else { Some(transform) },
+        samples,
+    })
 }
 
 pub fn encode(image: Image) -> Result[bytes::Bytes, Error] {
