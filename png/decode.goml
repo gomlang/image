@@ -371,17 +371,16 @@ pub fn decode_with_limits(data: bytes::Bytes, limits: Limits) -> Result[Image, E
 
 // Keep the original color channels even for transparent pixels, for callers
 // that filter or otherwise process unassociated color before compositing.
+
 pub fn decode_straight(data: bytes::Bytes, limits: Limits) -> Result[StraightPixels, Error] {
     let (bounds, pixels) = decode_pixels(data, limits, Nrgba8::new(0, 0, 0, 0), |c| c)?;
     Result::Ok(StraightPixels { bounds, pixels })
 }
 
-fn decode_pixels[T](
-    data: bytes::Bytes,
-    limits: Limits,
-    zero: T,
-    convert: (Nrgba8) -> T,
-) -> Result[(Rect, Vec[T]), Error] {
+fn decode_pixels[T](data: bytes::Bytes, limits: Limits, zero: T, convert: (Nrgba8) -> T) -> Result[
+    (Rect, Vec[T]),
+    Error,
+] {
     let parsed = parse_chunks(data, limits)?;
     let expected = expected_size(parsed.header);
     if expected > limits.max_inflated_bytes {

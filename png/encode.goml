@@ -102,11 +102,10 @@ pub fn encode_with_options(image: Image, limits: Limits, options: EncodeOptions)
     encode_pixels(image.bounds(), image.len(), pixel, limits, options)
 }
 
-pub fn encode_straight(
-    image: StraightPixels,
-    limits: Limits,
-    options: EncodeOptions,
-) -> Result[bytes::Bytes, Error] {
+pub fn encode_straight(image: StraightPixels, limits: Limits, options: EncodeOptions) -> Result[
+    bytes::Bytes,
+    Error,
+] {
     let pixel = |x: isize, y: isize| Result::Ok(image.pixels[y * image.bounds.width() + x]);
     encode_pixels(image.bounds, image.pixels.len(), pixel, limits, options)
 }

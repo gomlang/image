@@ -8,6 +8,7 @@ use std::bytes;
 // One fixed-point 1D inverse transform. The column pass keeps two fractional
 // bits. The row pass removes those bits and the IDCT scale, leaving samples
 // centered around zero for the normal reconstruction clamp.
+
 fn interpolated_pass(block: Vec[i32], start: isize, step: isize, bias: i32, shift: isize) {
     let a = block[start];
     let b = block[start + step];
@@ -17,7 +18,6 @@ fn interpolated_pass(block: Vec[i32], start: isize, step: isize, bias: i32, shif
     let f = block[start + step * 5];
     let g = block[start + step * 6];
     let h = block[start + step * 7];
-
     let even_sum = (c + g) * 2217;
     let even_a = even_sum + c * 3135;
     let even_b = even_sum - g * 7567;
@@ -27,7 +27,6 @@ fn interpolated_pass(block: Vec[i32], start: isize, step: isize, bias: i32, shif
     let x1 = dc_diff + even_b;
     let x2 = dc_diff - even_b;
     let x3 = dc_sum - even_a;
-
     let odd_sum = (h + d + f + b) * 4816;
     let odd_a = odd_sum - (h + b) * 3685;
     let odd_b = odd_sum - (f + d) * 10497;
@@ -37,7 +36,6 @@ fn interpolated_pass(block: Vec[i32], start: isize, step: isize, bias: i32, shif
     let y1 = d * 12586 + odd_b - odd_c;
     let y2 = f * 8410 + odd_b - odd_d;
     let y3 = h * 1223 + odd_a - odd_c;
-
     block[start] = (x0 + y0) >> shift;
     block[start + step] = (x1 + y1) >> shift;
     block[start + step * 2] = (x2 + y2) >> shift;
@@ -51,27 +49,42 @@ fn interpolated_pass(block: Vec[i32], start: isize, step: isize, bias: i32, shif
 fn interpolated_idct(block: Vec[i32]) {
     // A constant block has only its DC coefficient.
     let mut k = 1;
-    while k < 64 && block[k] == 0 { k += 1; }
+    while k < 64 && block[k] == 0 {
+        k += 1;
+    }
     if k == 64 {
         let value = (block[0] + 4) >> 3;
-        for i in 0..64 { block[i] = value; }
+        for i in 0..64 {
+            block[i] = value;
+        }
         return
     }
-    for i in 0..8 { interpolated_pass(block, i, 8, 512, 10); }
-    for i in 0..8 { interpolated_pass(block, i * 8, 1, 65536 + 512, 17); }
+    for i in 0..8 {
+        interpolated_pass(block, i, 8, 512, 10);
+    }
+    for i in 0..8 {
+        interpolated_pass(block, i * 8, 1, 65536 + 512, 17);
+    }
 }
 
 // For 2:1 sampling, pixel centers fall a quarter sample to either side
 // of the closest chroma sample. Replicate endpoints of the padded plane.
+
 fn adjacent_sample(pixel: isize, current: isize, length: isize) -> isize {
     if pixel % 2 == 0 {
-        if current > 0 { current - 1 } else { current }
-    } else if current + 1 < length { current + 1 } else { current }
+        if current > 0 {
+            current - 1
+        } else {
+            current
+        }
+    } else if current + 1 < length {
+        current + 1
+    } else {
+        current
+    }
 }
 
-fn interpolated_sample(
-    plane: bytes::Bytes, component: Component, frame: Frame, x: isize, y: isize,
-) -> isize {
+fn interpolated_sample(plane: bytes::Bytes, component: Component, frame: Frame, x: isize, y: isize) -> isize {
     let width = component.columns * 8;
     let cx = x * component.horizontal / frame.horizontal;
     let cy = y * component.vertical / frame.vertical;
@@ -82,8 +95,14 @@ fn interpolated_sample(
     // Nonstandard ratios (for example 4:1:0) use nearest samples on both axes.
     if (!horizontal && component.horizontal != frame.horizontal)
         || (!vertical && component.vertical != frame.vertical)
-        || (!horizontal && !vertical) { return sample }
-    let row = if vertical { adjacent_sample(y, cy, component.rows * 8) } else { cy };
+        || (!horizontal && !vertical) {
+        return sample
+    }
+    let row = if vertical {
+        adjacent_sample(y, cy, component.rows * 8)
+    } else {
+        cy
+    };
     // Round after each direction, vertical first, including at MCU boundaries.
     if vertical {
         sample = (3 * sample + plane.get(row * width + cx).to_isize() + 2) >> 2;
@@ -100,6 +119,7 @@ fn interpolated_sample(
 }
 
 // Full-range BT.601, using 14 fractional bits and rounding ties downward.
+
 fn interpolated_ycbcr(y: isize, cb: isize, cr: isize) -> (isize, isize, isize) {
     let luma = y * 16384 + 8191;
     let u = cb - 128;

@@ -57,6 +57,7 @@ pub fn decode_with_limits(data: bytes::Bytes, limits: Limits) -> Result[Image, E
 }
 
 // Decode with centered twofold chroma interpolation and a fixed-point IDCT.
+
 pub fn decode_interpolated(data: bytes::Bytes) -> Result[Image, Error] {
     decode_image(data, Limits::standard(), true)
 }
@@ -64,6 +65,7 @@ pub fn decode_interpolated(data: bytes::Bytes) -> Result[Image, Error] {
 // Samples are interleaved in frame component order, before any color
 // transform. Applications embedding JPEG in another format can interpret
 // these channels using that format's color space and decode parameters.
+
 pub struct ComponentImage {
     pub width: isize,
     pub height: isize,
@@ -80,18 +82,26 @@ pub fn decode_interpolated_components(data: bytes::Bytes) -> Result[ComponentIma
     for y in 0..frame.height {
         for x in 0..frame.width {
             for i in 0..channels {
-                samples.push(interpolated_sample(planes[i], frame.components[i], frame, x, y).to_u8());
+                samples.push(
+                    interpolated_sample(planes[i], frame.components[i], frame, x, y).to_u8(),
+                );
             }
         }
     }
     let transform = reader.adobe.get();
-    Ok(ComponentImage {
-        width: frame.width,
-        height: frame.height,
-        channels,
-        adobe_transform: if transform < 0 { None } else { Some(transform) },
-        samples,
-    })
+    Ok(
+        ComponentImage {
+            width: frame.width,
+            height: frame.height,
+            channels,
+            adobe_transform: if transform < 0 {
+                None
+            } else {
+                Some(transform)
+            },
+            samples,
+        },
+    )
 }
 
 pub fn encode(image: Image) -> Result[bytes::Bytes, Error] {

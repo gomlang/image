@@ -241,16 +241,18 @@ fn assert_bytes(actual: bytes::Bytes, expected: bytes::Bytes) -> () {
 #[test]
 fn interpolated_sampling_matches_baseline_and_progressive_rgb() {
     // Reference RGBA CRC-32 values from zune-jpeg 0.5.15.
-    let ratios = Vec::from_array([
-        ("410", 1569379778.to_u32()),
-        ("411", 3417547030.to_u32()),
-        ("420", 3891401366.to_u32()),
-        ("422", 183618539.to_u32()),
-        ("440", 2748670054.to_u32()),
-        ("444", 1106080523.to_u32()),
-    ]);
+    let ratios = Vec::from_array(
+        [
+            ("410", 1569379778.to_u32()),
+            ("411", 3417547030.to_u32()),
+            ("420", 3891401366.to_u32()),
+            ("422", 183618539.to_u32()),
+            ("440", 2748670054.to_u32()),
+            ("444", 1106080523.to_u32()),
+        ],
+    );
     for (ratio, expected) in ratios {
-        for suffix in ["", ".progressive"] {
+        for suffix in["", ".progressive"] {
             let name = f"video-001.q50.{ratio}{suffix}.jpeg";
             let image = testing::expect_ok(jpeg::decode_interpolated(fixture(name)), name);
             testing::assert_eq(checksum(image), expected);
@@ -260,18 +262,20 @@ fn interpolated_sampling_matches_baseline_and_progressive_rgb() {
 
 #[test]
 fn interpolated_partial_blocks_color_models_and_restart_intervals() {
-    let cases = Vec::from_array([
-        ("encoded-1.jpg", 2042650514.to_u32()),
-        ("encoded-100.jpg", 1024056858.to_u32()),
-        ("video-001.221212.jpeg", 4121175963.to_u32()),
-        ("video-001.cmyk.jpeg", 708748458.to_u32()),
-        ("video-005.gray.q50.jpeg", 2038812302.to_u32()),
-        ("rgb.jpg", 1049366541.to_u32()),
-        ("cmyk.jpg", 3609255492.to_u32()),
-        ("ycck.jpg", 826593499.to_u32()),
-        ("restart.jpg", 2626044711.to_u32()),
-        ("quantization-wide.jpg", 2268761784.to_u32()),
-    ]);
+    let cases = Vec::from_array(
+        [
+            ("encoded-1.jpg", 2042650514.to_u32()),
+            ("encoded-100.jpg", 1024056858.to_u32()),
+            ("video-001.221212.jpeg", 4121175963.to_u32()),
+            ("video-001.cmyk.jpeg", 708748458.to_u32()),
+            ("video-005.gray.q50.jpeg", 2038812302.to_u32()),
+            ("rgb.jpg", 1049366541.to_u32()),
+            ("cmyk.jpg", 3609255492.to_u32()),
+            ("ycck.jpg", 826593499.to_u32()),
+            ("restart.jpg", 2626044711.to_u32()),
+            ("quantization-wide.jpg", 2268761784.to_u32()),
+        ],
+    );
     for (name, expected) in cases {
         let image = testing::expect_ok(jpeg::decode_interpolated(fixture(name)), name);
         testing::assert_eq(checksum(image), expected);
@@ -283,7 +287,7 @@ fn interpolated_partial_blocks_color_models_and_restart_intervals() {
 
 #[test]
 fn interpolated_components_keep_the_original_four_planes() {
-    for (name, transform, expected) in [
+    for (name, transform, expected) in[
         ("cmyk.jpg", 0, [40, 80, 160, 200]),
         ("ycck.jpg", 2, [96, 128, 128, 200]),
     ] {

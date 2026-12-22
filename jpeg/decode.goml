@@ -678,7 +678,10 @@ fn ycbcr(y: isize, cb: isize, cr: isize) -> (isize, isize, isize) {
     )
 }
 
-fn reconstruct_planes(reader: Reader, frame: Frame, interpolated: bool) -> Result[Vec[bytes::Bytes], Error] {
+fn reconstruct_planes(reader: Reader, frame: Frame, interpolated: bool) -> Result[
+    Vec[bytes::Bytes],
+    Error,
+] {
     let order = zigzag();
     let planes: Vec[bytes::Bytes] = Vec::new();
     let block: Vec[i32] = Vec::new();
@@ -705,7 +708,11 @@ fn reconstruct_planes(reader: Reader, frame: Frame, interpolated: bool) -> Resul
                     block[order[index]] = (component.coefficients[offset + order[index]]
                         * quantization[index]).to_i32();
                 }
-                if interpolated { interpolated_idct(block); } else { inverse_dct(block); }
+                if interpolated {
+                    interpolated_idct(block);
+                } else {
+                    inverse_dct(block);
+                }
                 for y in 0..8 {
                     for x in 0..8 {
                         plane.set(
